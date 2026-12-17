@@ -184,12 +184,29 @@ function updateSummary(){
  $("collected").textContent=collected;$("kindTotal").textContent=relevant.length;$("ownedQty").textContent=qty;$("tradeQty").textContent=trade;$("wantQty").textContent=want;
  const p=relevant.length?Math.round(collected/relevant.length*100):0;$("percent").textContent=p+"% collected";$("progress").style.width=p+"%";$("summarySeries").textContent=seriesNow;
 }
+function cardSortKey(c){
+ const id=String(c.id||"");
+ const clean=id.replace(/_p1$/i,"");
+ const m=clean.match(/^(E\d+|EP)-(\d+)$/i);
+ const prefix=m?m[1].toUpperCase():clean;
+ const number=m?Number(m[2]):Number.MAX_SAFE_INTEGER;
+ // 同じカード番号では通常版を先に、その直後にパラレル版を表示する。
+ const parallel=/_p1$/i.test(id)?1:0;
+ const rarityOrder={"プレミアムレア":0,"PR":0,"レア":1,"R":1,"ノーマル":2,"N":2,"アンコールレア":3,"ER":3};
+ return {prefix,number,parallel,rarity:rarityOrder[c.rarity]??9,id};
+}
+function sortCards(list){
+ return [...list].sort((a,b)=>{
+  const x=cardSortKey(a),y=cardSortKey(b);
+  return x.prefix.localeCompare(y.prefix,"ja")||x.number-y.number||x.parallel-y.parallel||x.rarity-y.rarity||x.id.localeCompare(y.id,"ja");
+ });
+}
 function filtered(){
  const q=$("search").value.trim().toLowerCase(), ft=$("fType").value,fc=$("fCategory").value,fb=$("fBrand").value,fr=$("fRarity").value,fo=$("fOwned").value,fk=$("fKind").value;
- return cards.filter(c=>{
+ return sortCards(cards.filter(c=>{
   const txt=[c.id,c.name,c.brand,c.type,c.category,c.rarity].join(" ").toLowerCase();
   return c.series===seriesNow&&(!q||txt.includes(q))&&(!ft||c.type===ft)&&(!fc||c.category===fc)&&(!fb||c.brand===fb)&&(!fr||c.rarity===fr)&&(!fk||(fk==="promo"?c.promo:!c.promo))&&(!fo||(fo==="owned"?(+c.qty||0)>0:fo==="missing"?(+c.qty||0)===0:(+c.qty||0)>1));
- });
+ }));
 }
 function imageCandidates(c){
  const parallel=String(c.id||"").endsWith("_p1");
@@ -240,7 +257,7 @@ function clearFilters(){["fType","fCategory","fBrand","fRarity","fOwned","fKind"
 function setQuick(q){if(q==="owned"){$("fOwned").value="owned"}else if(q==="trade"){switchTab("want")}else{switchTab("want")}render()}
 function switchTab(t){activeTab=t;document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));["cards","want","coords","history"].forEach(x=>$(x+"Tab").hidden=x!==t);if(t==="want")renderWant();if(t==="coords")renderCoords();if(t==="history")renderHistory()}
 function renderWant(){
- const tr=$("tradeRarity")?.value||"", wr=$("wantRarity")?.value||""; const trades=cards.filter(c=>(+c.trade||0)>0&&(!tr||c.rarity===tr)); const wants=cards.filter(c=>c.want&&(!wr||c.rarity===wr));
+ const tr=$("tradeRarity")?.value||"", wr=$("wantRarity")?.value||""; const trades=sortCards(cards.filter(c=>(+c.trade||0)>0&&(!tr||c.rarity===tr))); const wants=sortCards(cards.filter(c=>c.want&&(!wr||c.rarity===wr)));
  $("tradeGrid").innerHTML=trades.length?trades.map(c=>cardHTML(c,cards.indexOf(c))).join(""):'<div class="empty">まだ譲れるカードが登録されていません。</div>';
  $("wantGrid").innerHTML=wants.length?wants.map(c=>cardHTML(c,cards.indexOf(c))).join(""):'<div class="empty">まだ「求」に登録していません。</div>';
 }
